@@ -1,11 +1,11 @@
-const CACHE="outbound-v1";
+const CACHE="outbound-v2";
 const ASSETS=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png"];
 /* Pustaka pembaca xlsx dimuat dari CDN; disimpan di sini supaya tetap jalan offline setelah sekali dibuka dengan internet. */
 const CDN=["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
 self.addEventListener("install",e=>{
   e.waitUntil((async()=>{
     const c=await caches.open(CACHE);
-    await c.addAll(ASSETS);
+    await c.addAll(ASSETS.map(u=>new Request(u,{cache:"reload"})));
     for(const u of CDN){try{await c.put(u,await fetch(new Request(u,{mode:"no-cors"})));}catch(_){}}
     await self.skipWaiting();
   })());
