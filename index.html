@@ -84,7 +84,7 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 <div class="card"><h2>Gambar rekap (Rute · Deskripsi · Toko · Jumlah)</h2>
 <select id="gma"></select><div class="rw"><button class="b p" id="gmk">Buat gambar</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Hasilnya gambar per halaman. Tekan Simpan, atau tekan lama gambarnya.</div></div>
 <div class="card"><h2>Label toko (4 × 2 inci)</h2><select id="lba"></select><label class="mut" style="display:block;margin-top:6px"><input type="checkbox" id="lbu"> hanya toko yang belum dicentang siap</label>
-<div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
+<div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Satuan karton: satu label per karton. Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
 <div class="card"><h2>Lain-lain</h2><div class="rw"><button class="b" id="cp">Salin laporan</button><button class="b" id="rs">Reset centang</button><button class="b" id="rd">Hapus CSV Pick</button><button class="b" id="ra">Hapus semua data</button></div></div>
 </div></main>
 <div id="lblv" hidden><div class="tb"><button class="b" id="lbx">Tutup</button><b id="lbn">Label</b><button class="b p" id="lbd">Unduh PDF</button><button class="b p" id="lbp">Cetak</button></div>
@@ -191,10 +191,11 @@ function lbHtml(a,s){
   for(const i of it)sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
-  return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>ARMADA ${esc(a.arm)}${pages>1?` <small class="pg">${p+1}/${pages}</small>`:''}</span><span class="so">${so}</span></div>`
+  const ctn=Math.max(1,Math.ceil(it.reduce((t,i)=>t+(/^(CARTON|KARTON|CAR|CTN)$/i.test(String(i.unit).trim())?+i.qty||0:0),0)));
+  return Array.from({length:ctn},(_,c)=>Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>ARMADA ${esc(a.arm)}${ctn>1||pages>1?` <small class="pg">${[ctn>1?`KRT ${c+1}/${ctn}`:'',pages>1?`HAL ${p+1}/${pages}`:''].filter(Boolean).join(' · ')}</small>`:''}</span><span class="so">${so}</span></div>`
    +`<div class="nm">${esc(s.name)}</div>`
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
-   +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
+   +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('')).join('');
 }
 function lbBuild(){
   const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0;
@@ -203,7 +204,7 @@ function lbBuild(){
     for(const s of a.list){if(onlyNew&&DONE[s.key])continue;h+=lbHtml(a,s);n++}
   }
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing dulu, atau longgarkan pilihan.</p>');
-  $('lbs').innerHTML=h;$('lbn').textContent=n+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
+  $('lbs').innerHTML=h;$('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
 }
 $('lbk').onclick=lbBuild;
 $('lbx').onclick=()=>{$('lblv').hidden=true};
