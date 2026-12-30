@@ -1,4 +1,4 @@
-const CACHE="outbound-v2";
+const CACHE="outbound-v4";
 const ASSETS=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable-512.png"];
 /* Pustaka pembaca xlsx dimuat dari CDN; disimpan di sini supaya tetap jalan offline setelah sekali dibuka dengan internet. */
 const CDN=["https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"];
