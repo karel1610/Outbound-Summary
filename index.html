@@ -183,7 +183,8 @@ function gmDraw(rows,page,pages,title){const W=1000,H=34,P=40,hh=70,c=document.c
 $('gmk').onclick=()=>{const sel=$('gma').value,{R,miss}=gmRows(sel);if(!R.length)return modal('<p>Belum ada data item. Import CSV Pick dulu.</p>');
  const per=36,pg=[];for(let i=0;i<R.length;i+=per)pg.push(R.slice(i,i+per));const title=`Rekap Penyiapan ${D.meta.tgl||''} · ${(activeG()||['semua']).join('+')}${sel?' · Rute '+sel:''}`;
  let h=miss?`<p class="mut">${miss} toko belum ada item, tidak ikut.</p>`:''+(pg.length>1?`<button class="b p" id="gmall" style="width:100%;margin-bottom:10px">Simpan semua (${pg.length} gambar)</button>`:'');pg.forEach((rows,i)=>{const c=gmDraw(rows,i+1,pg.length,title),u=c.toDataURL('image/png');h+=`<div style="margin-bottom:10px"><img src="${u}" style="width:100%;border:1px solid var(--line)"><a class="b" download="rekap_${sel||'semua'}_${i+1}.png" href="${u}" style="display:block;text-align:center;text-decoration:none;margin-top:4px">Simpan halaman ${i+1}</a></div>`});
- modal('<div style="max-height:75vh;overflow:auto;width:min(90vw,700px)">'+h+'</div>');const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
+ modal('<div style="max-height:75vh;overflow:auto;width:min(90vw,700px)"><button class="b p" id="gmlb" style="width:100%;margin-bottom:10px">Jadikan label 4 × 2</button>'+h+'</div>');
+ $('gmlb').onclick=()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;lbBuild(true)};const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
 
 /* ---------- Label toko 4x2 inci (cetak lewat menu Cetak browser) ---------- */
 function lbHtml(a,s){
@@ -197,11 +198,11 @@ function lbHtml(a,s){
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
    +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('')).join('');
 }
-function lbBuild(){
+function lbBuild(adaItem){
   const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0;
   for(const a of A){
     if(sel&&String(a.arm)!==sel)continue;
-    for(const s of a.list){if(onlyNew&&DONE[s.key])continue;h+=lbHtml(a,s);n++}
+    for(const s of a.list){if(onlyNew&&DONE[s.key])continue;if(adaItem===true&&!items(s))continue;h+=lbHtml(a,s);n++}
   }
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing dulu, atau longgarkan pilihan.</p>');
   $('lbs').innerHTML=h;$('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
