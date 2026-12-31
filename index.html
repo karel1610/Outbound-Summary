@@ -84,7 +84,7 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 <div class="card"><h2>Gambar rekap (Rute · Deskripsi · Toko · Jumlah)</h2>
 <select id="gma"></select><div class="rw"><button class="b p" id="gmk">Buat gambar</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Hasilnya gambar per halaman. Tekan Simpan, atau tekan lama gambarnya.</div></div>
 <div class="card"><h2>Label toko (4 × 2 inci)</h2><select id="lba"></select><label class="mut" style="display:block;margin-top:6px"><input type="checkbox" id="lbu"> hanya toko yang belum dicentang siap</label>
-<div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Tanpa routing, label dibuat dari CSV Pick terakhir (tanpa armada; nomor assignment menggantikan SO). Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
+<label class="mut" style="display:block;margin:6px 0"><input type="checkbox" id="lbar"> 1 label per armada (item dijumlah)</label><div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Tanpa routing, label dibuat dari CSV Pick terakhir (tanpa armada; nomor assignment menggantikan SO). Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
 <div class="card"><h2>Lain-lain</h2><div class="rw"><button class="b" id="cp">Salin laporan</button><button class="b" id="rs">Reset centang</button><button class="b" id="rd">Hapus CSV Pick</button><button class="b" id="ra">Hapus semua data</button></div></div>
 </div></main>
 <div id="lblv" hidden><div class="tb"><button class="b" id="lbx">Tutup</button><b id="lbn">Label</b><button class="b p" id="lbd">Unduh PDF</button><button class="b p" id="lbp">Cetak</button></div>
@@ -183,12 +183,12 @@ function gmDraw(rows,page,pages,title){const W=1000,H=34,P=40,hh=70,c=document.c
 $('gmk').onclick=()=>{const sel=$('gma').value,{R,miss}=gmRows(sel);if(!R.length)return modal('<p>Belum ada data item. Import CSV Pick dulu.</p>');
  const per=36,pg=[];for(let i=0;i<R.length;i+=per)pg.push(R.slice(i,i+per));const title=`Rekap Penyiapan ${D.meta.tgl||''} · ${(activeG()||['semua']).join('+')}${sel?' · Rute '+sel:''}`;
  let h=miss?`<p class="mut">${miss} toko belum ada item, tidak ikut.</p>`:''+(pg.length>1?`<button class="b p" id="gmall" style="width:100%;margin-bottom:10px">Simpan semua (${pg.length} gambar)</button>`:'');pg.forEach((rows,i)=>{const c=gmDraw(rows,i+1,pg.length,title),u=c.toDataURL('image/png');h+=`<div style="margin-bottom:10px"><img src="${u}" style="width:100%;border:1px solid var(--line)"><a class="b" download="rekap_${sel||'semua'}_${i+1}.png" href="${u}" style="display:block;text-align:center;text-decoration:none;margin-top:4px">Simpan halaman ${i+1}</a></div>`});
- modal('<div style="max-height:75vh;overflow:auto;width:min(90vw,700px)"><button class="b p" id="gmlb" style="width:100%;margin-bottom:10px">Jadikan label 4 × 2</button>'+h+'</div>');
- $('gmlb').onclick=()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;lbBuild(true)};const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
+ modal('<div style="max-height:75vh;overflow:auto;width:min(90vw,700px)"><button class="b p" id="gmlb" style="width:100%;margin-bottom:10px">Label per toko</button><button class="b p" id="gmla" style="width:100%;margin-bottom:10px">Label per armada</button>'+h+'</div>');
+ const jadi=arm=>()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;$('lbar').checked=arm;lbBuild(true)};$('gmlb').onclick=jadi(false);$('gmla').onclick=jadi(true);const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
 
 /* ---------- Label toko 4x2 inci (cetak lewat menu Cetak browser) ---------- */
 function lbHtml(a,s){
-  const it=items(s)||[],per=6,pages=Math.max(1,Math.ceil(it.length/per)),sum={};
+  const it=s.it||items(s)||[],per=6,pages=Math.max(1,Math.ceil(it.length/per)),sum={};
   for(const i of it)sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
@@ -201,6 +201,11 @@ function lbBuild(adaItem){
   const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0;
   for(const a of A){
     if(sel&&String(a.arm)!==sel)continue;
+    if($('lbar').checked){const M=new Map;let ada=0,kosong=0;
+      for(const s of a.list){if(onlyNew&&DONE[s.key])continue;const it=items(s);if(!it){kosong++;continue}ada++;
+        for(const i of it){const k=i.name+'|'+i.unit,m=M.get(k)||M.set(k,{name:i.name,unit:i.unit,qty:0}).get(k);m.qty+=+i.qty||0}}
+      if(ada){h+=lbHtml(a,{name:ada+' toko'+(kosong?' · '+kosong+' belum ada item':''),so:[],it:[...M.values()].sort((x,y)=>x.name.localeCompare(y.name))});n++}
+      continue}
     for(const s of a.list){if(onlyNew&&DONE[s.key])continue;if(adaItem===true&&!items(s))continue;h+=lbHtml(a,s);n++}
   }
   if(!A.some(a=>a.list.some(s=>items(s)))){h='';n=0;
