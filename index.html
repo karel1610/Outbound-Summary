@@ -84,7 +84,7 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 <div class="card"><h2>Gambar rekap (Rute · Deskripsi · Toko · Jumlah)</h2>
 <select id="gma"></select><div class="rw"><button class="b p" id="gmk">Buat gambar</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Hasilnya gambar per halaman. Tekan Simpan, atau tekan lama gambarnya.</div></div>
 <div class="card"><h2>Label toko (4 × 2 inci)</h2><select id="lba"></select><label class="mut" style="display:block;margin-top:6px"><input type="checkbox" id="lbu"> hanya toko yang belum dicentang siap</label>
-<div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Satuan karton: satu label per karton. Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
+<div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Tanpa routing, label dibuat dari CSV Pick terakhir (tanpa armada; nomor assignment menggantikan SO). Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
 <div class="card"><h2>Lain-lain</h2><div class="rw"><button class="b" id="cp">Salin laporan</button><button class="b" id="rs">Reset centang</button><button class="b" id="rd">Hapus CSV Pick</button><button class="b" id="ra">Hapus semua data</button></div></div>
 </div></main>
 <div id="lblv" hidden><div class="tb"><button class="b" id="lbx">Tutup</button><b id="lbn">Label</b><button class="b p" id="lbd">Unduh PDF</button><button class="b p" id="lbp">Cetak</button></div>
@@ -140,9 +140,9 @@ $('q').oninput=render;$('qi').oninput=itemView;$('grp').onchange=e=>{GSEL=e.targ
 function csvRows(t){const R=[];let r=[],f='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 $('f2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let n=0;const N={};
  try{for(const f of fs){const R=csvRows(await f.text());let on=false;for(const r of R){if(r[0]==='KODE TOKO'){on=true;continue}if(!on)continue;if(r.length<7||!r[0]){if(r.length<2)break;continue}
-  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N')i.qty+=+r[5]||0;else i.qty+=+r[5]||0}n++}}
+  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}if(k[0]==='N')i.qty+=+r[5]||0;else i.qty+=+r[5]||0}n++}}
   if(!n)throw Error('Tidak ada baris "RINGKASAN PER TOKO". Pakai CSV dari Outbound Pick versi terbaru.');
-  for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
+  for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 function readX(f,cb){if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');f.arrayBuffer().then(b=>cb(XLSX.read(b,{type:'array',cellDates:true}))).catch(e=>modal('<p>Gagal: '+esc(e.message)+'</p>'))}
 const dstr=v=>v instanceof Date?v.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):String(v||'');
 $('f1').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;readX(f,wb=>{try{const ws=wb.Sheets['ROUTING'];if(!ws)throw Error('Sheet ROUTING tidak ada');
@@ -192,11 +192,10 @@ function lbHtml(a,s){
   for(const i of it)sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
-  const ctn=Math.max(1,Math.ceil(it.reduce((t,i)=>t+(/^(CARTON|KARTON|CAR|CTN)$/i.test(String(i.unit).trim())?+i.qty||0:0),0)));
-  return Array.from({length:ctn},(_,c)=>Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>ARMADA ${esc(a.arm)}${ctn>1||pages>1?` <small class="pg">${[ctn>1?`KRT ${c+1}/${ctn}`:'',pages>1?`HAL ${p+1}/${pages}`:''].filter(Boolean).join(' · ')}</small>`:''}</span><span class="so">${so}</span></div>`
+return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}${pages>1?` <small class="pg">HAL ${p+1}/${pages}</small>`:''}</span><span class="so">${so}</span></div>`
    +`<div class="nm">${esc(s.name)}</div>`
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
-   +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('')).join('');
+   +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
 }
 function lbBuild(adaItem){
   const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0;
@@ -204,7 +203,11 @@ function lbBuild(adaItem){
     if(sel&&String(a.arm)!==sel)continue;
     for(const s of a.list){if(onlyNew&&DONE[s.key])continue;if(adaItem===true&&!items(s))continue;h+=lbHtml(a,s);n++}
   }
-  if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing dulu, atau longgarkan pilihan.</p>');
+  if(!A.some(a=>a.list.some(s=>items(s)))){h='';n=0;
+    for(const k of ls.get('pen.last')||Object.keys(IT).filter(k=>k.startsWith('N:'))){const it=IT[k];if(!it)continue;
+      h+=lbHtml({arm:''},{name:it[0].toko||k.slice(2),so:[...new Set(it.flatMap(i=>i.pl||[]))]});n++}
+  }
+  if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing atau CSV Pick dulu.</p>');
   $('lbs').innerHTML=h;$('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
 }
 $('lbk').onclick=lbBuild;
@@ -219,7 +222,7 @@ function lbCanvas(el){
     g.textAlign=right?'right':'left';g.fillText(t,right?784:28,y);return g.measureText(t).width};
   const h=el.querySelectorAll('.t1 span'),f=el.querySelectorAll('.t4 span');
   const pg=el.querySelector('.pg'),so=[...el.querySelectorAll('.so i')].map(x=>x.textContent);
-  const aw=txt(h[0].childNodes[0].textContent,60,44,800);
+  const aw=txt((h[0].childNodes[0]?.textContent||' '),60,44,800);
   if(pg){g.font='800 26px system-ui,Arial,sans-serif';g.textAlign='left';g.fillText(pg.textContent,28+aw+14,60)}
   const fs=so.length>2?18:26;so.forEach((t,i)=>txt(t,(so.length>1?38:60)+i*(fs+2),fs,800,true,430));
   txt(el.querySelector('.nm').textContent,106,38,800,false,756);
