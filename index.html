@@ -53,6 +53,10 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 .lb .il b{white-space:nowrap}
 .lb .t3{font-size:9pt}
 .lb .t4{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;font-size:14pt;border-top:2px solid #000;padding-top:3px}
+/* Pratinjau/cetak memakai gambar yang sama dengan PDF, jadi tidak terpengaruh ukuran huruf HP. */
+.lb.img{padding:0;display:block}
+.lb.img>:not(img){display:none}
+.lb.img>img{display:block;width:100%;height:100%}
 @media screen and (max-width:420px){.lb{zoom:.9}}
 @media print{
  @page{size:4in 2in;margin:0}
@@ -104,7 +108,9 @@ function toko(){const G=activeG(),A={};for(const r of D.rows){if(G&&!G.includes(
  const k=r.seq+'|'+r.code,s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.grp=r.grp;s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
  return Object.values(A).sort((a,b)=>a.arm-b.arm).map(a=>(a.list=Object.values(a.stops).sort((x,y)=>x.seq-y.seq),a))}
 const nn=s=>norm(s).replace(/\s+/g,' ');
-function items(s){for(const k of['N:'+nn(s.name),norm(s.code),norm(s.vital),norm(s.vital).padStart(4,'0')])if(IT[k]){const v=IT[k].filter(i=>!i.grp||!s.grp||i.grp===s.grp);if(v.length)return v}return null}
+/* Khusus customer B201: nama item diganti kode INV tanpa awalan B21-. Customer lain tetap deskripsi. */
+const kodeB201=i=>{const m=norm(i.grp)==='B201'&&/INV.*$/.exec(norm(i.sku));return m?{...i,name:m[0],desc:i.name}:i};
+function items(s){for(const k of['N:'+nn(s.name),norm(s.code),norm(s.vital),norm(s.vital).padStart(4,'0')])if(IT[k]){const v=IT[k].filter(i=>!i.grp||!s.grp||i.grp===s.grp);if(v.length)return v.map(kodeB201)}return null}
 function repOf(s){let req=0,pick=0,n=0;for(const so of s.so){const r=REP[so];if(r){req+=r.req;pick+=r.pick;n++}}return n?{req,pick}:null}
 function render(){const A=toko();if(!A.find(a=>String(a.arm)===String(cur)))cur=A[0]?A[0].arm:'';
  const all=A.flatMap(a=>a.list),tot=all.reduce((t,s)=>t+s.cv,0),G=activeG();
@@ -115,7 +121,7 @@ function render(){const A=toko();if(!A.find(a=>String(a.arm)===String(cur)))cur=
  if(a){const d=a.list.filter(s=>DONE[s.key]),cvd=d.reduce((t,s)=>t+s.cv,0),cvt=a.list.reduce((t,s)=>t+s.cv,0);
   $('ainfo').innerHTML=`<span><b>Armada ${a.arm}</b> <span class="mut">${esc(a.nopol||'')} · ${esc(a.driver||'')}</span></span><span class="mut"><b>${d.length}/${a.list.length}</b> toko · ${fmt(cvd)}/${fmt(cvt)} CV</span>`;
   const q=norm($('q').value);
-  $('stops').innerHTML=a.list.filter(s=>{if(!q)return true;const it=items(s)||[];return norm(s.name+s.code+s.vital+s.so.join(' ')).includes(q)||it.some(i=>norm(i.sku+i.name).includes(q))}).map(s=>{const it=items(s),r=repOf(s),pk=r&&r.pick>0;
+  $('stops').innerHTML=a.list.filter(s=>{if(!q)return true;const it=items(s)||[];return norm(s.name+s.code+s.vital+s.so.join(' ')).includes(q)||it.some(i=>norm(i.sku+i.name+(i.desc||'')).includes(q))}).map(s=>{const it=items(s),r=repOf(s),pk=r&&r.pick>0;
    return`<details class="l ${DONE[s.key]?'ok':pk?'pk':''}" data-k="${esc(s.key)}" ${OPEN.has(s.key)?'open':''}><summary><span class="nm">${esc(s.name)}<small>${esc(s.code)} · ${s.so.length} SO${it?' · '+it.length+' item':''}</small></span><span class="cv">${fmt(s.cv)}<small>CV</small></span><input type="checkbox" data-k="${esc(s.key)}" ${DONE[s.key]?'checked':''}></summary>
    <div class="dt">${s.so.map(x=>`<span class="tg">${esc(x)}</span>`).join('')}${r?`<span class="tg ${r.pick>=r.req?'g':'w'}">pick ${fmt(r.pick)}/${fmt(r.req)}</span>`:''}${s.notes?`<div class="mut">${esc(s.notes)}</div>`:''}
    ${it?`<table>${it.map(i=>`<tr><td>${esc(i.name)}</td><td class="r"><b>${fmt(i.qty)}</b> ${esc(i.unit)}</td></tr>`).join('')}</table>`:'<div class="mut">item belum diimport</div>'}</div></details>`}).join('')||'<div class="card mut">Tidak ada toko.</div>';
@@ -131,8 +137,8 @@ function render(){const A=toko();if(!A.find(a=>String(a.arm)===String(cur)))cur=
  plUi();{const v=$('gma').value;$('gma').innerHTML='<option value="">Semua rute</option>'+A.map(a=>`<option value="${a.arm}" ${String(a.arm)===v?'selected':''}>Rute ${a.arm}</option>`).join('')}
  {const v=$('lba').value;$('lba').innerHTML='<option value="">Semua rute</option>'+A.map(a=>`<option value="${a.arm}" ${String(a.arm)===v?'selected':''}>Rute ${a.arm}</option>`).join('')}}
 function itemView(){const q=norm($('qi').value),A=toko(),M=new Map;
- for(const a of A)for(const s of a.list){const it=items(s);if(!it)continue;for(const i of it){const m=M.get(i.sku)||M.set(i.sku,{sku:i.sku,name:i.name,unit:i.unit,t:0,by:{}}).get(i.sku);m.t+=i.qty;m.by[a.arm]=(m.by[a.arm]||0)+i.qty}}
- const l=[...M.values()].filter(m=>!q||norm(m.sku+m.name).includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
+ for(const a of A)for(const s of a.list){const it=items(s);if(!it)continue;for(const i of it){const m=M.get(i.sku)||M.set(i.sku,{sku:i.sku,name:i.name,desc:i.desc,unit:i.unit,t:0,by:{}}).get(i.sku);m.t+=i.qty;m.by[a.arm]=(m.by[a.arm]||0)+i.qty}}
+ const l=[...M.values()].filter(m=>!q||norm(m.sku+m.name+(m.desc||'')).includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
  $('itmv').innerHTML=l.length?'<table>'+l.map(m=>`<tr><td><b>${esc(m.name)}</b><br><span class="mut">${Object.entries(m.by).map(([k,v])=>`A${k}:${fmt(v)}`).join(' · ')}</span></td><td class="r"><b>${fmt(m.t)}</b><br>${esc(m.unit)}</td></tr>`).join('')+'</table>':'<span class="mut">Belum ada data item. Import CSV Pick di tab Data.</span>'}
 function modal(h){$('dlg').innerHTML=h+'<form method="dialog"><button class="b p" style="width:100%;margin-top:8px">OK</button></form>';$('dlg').showModal()}
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('main>[data-v]').forEach(e=>e.hidden=e.dataset.v!==b.dataset.v)});
@@ -174,7 +180,7 @@ function gmRows(sel){const A=toko().filter(a=>!sel||String(a.arm)===sel),R=[];le
  return{R,miss}}
 function gmDraw(rows,page,pages,title){const W=1000,H=34,P=40,hh=70,c=document.createElement('canvas');c.width=W;c.height=hh+(rows.length+1)*H+16;const g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#1b1f33';g.font='bold 22px sans-serif';g.fillText(title,12,30);g.font='14px sans-serif';g.fillStyle='#6a7090';g.fillText('Halaman '+page+'/'+pages,12,52);
- const X=[0,90,470,830,W];let y=hh;g.fillStyle='#4338ca';g.fillRect(0,y,W,H);g.fillStyle='#fff';g.font='bold 16px sans-serif';['RUTE','DESKRIPSI','TOKO','JUMLAH'].forEach((h,i)=>g.fillText(h,X[i]+8,y+23));y+=H;
+ const X=[0,90,470,830,W];let y=hh;g.fillStyle='#4338ca';g.fillRect(0,y,W,H);g.fillStyle='#fff';g.font='bold 16px sans-serif';['RUTE',(activeG()||[]).join()==='B201'?'KODE ITEM':'DESKRIPSI','TOKO','JUMLAH'].forEach((h,i)=>g.fillText(h,X[i]+8,y+23));y+=H;
  const cut=(s,w)=>{while(s.length>3&&g.measureText(s).width>w)s=s.slice(0,-2);return s};
  for(const r of rows){g.fillStyle=r.k==='t'?'#c7c9ee':r.k==='i'?'#e8e9fb':'#fff';g.fillRect(0,y,W,H);g.strokeStyle='#c9cce0';g.strokeRect(0,y,W,H);g.fillStyle='#1b1f33';g.font=(r.k==='r'?'':'bold ')+'16px sans-serif';
   if(r.k==='r'){g.fillText(r.rute,X[0]+8,y+23);g.fillText(cut(r.desc,X[2]-X[1]-12),X[1]+8,y+23);g.fillText(cut(r.toko,X[3]-X[2]-12),X[2]+8,y+23)}else g.fillText(cut(r.desc,X[3]-X[0]-16),X[0]+8,y+23);
@@ -213,7 +219,9 @@ function lbBuild(adaItem){
       h+=lbHtml({arm:''},{name:it[0].toko||k.slice(2),so:[...new Set(it.flatMap(i=>i.pl||[]))]});n++}
   }
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing atau CSV Pick dulu.</p>');
-  $('lbs').innerHTML=h;$('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
+  $('lbs').innerHTML=h;
+  for(const el of $('lbs').querySelectorAll('.lb')){el.insertAdjacentHTML('beforeend',`<img alt="Label" src="${lbCanvas(el).toDataURL('image/png')}">`);el.classList.add('img')}
+  $('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
 }
 $('lbk').onclick=lbBuild;
 $('lbx').onclick=()=>{$('lblv').hidden=true};
