@@ -99,12 +99,12 @@ try{if(localStorage.getItem('pen.v')!=='3'){['pen.data','pen.done','pen.items','
 let D=ls.get('pen.data',null)||DEFAULT,DONE=ls.get('pen.done',{}),IT=ls.get('pen.items',null)||DEFAULT.items||{},REP=ls.get('pen.rep',null)||DEFAULT.rep||{},GSEL=ls.get('pen.gsel',DEFAULT.gsel||''),cur=ls.get('pen.cur',''),OPEN=new Set;
 const num=n=>Math.round((+n||0)*100)/100,fmt=n=>String(num(n)),norm=s=>String(s??'').trim().toUpperCase();
 function groups(){const c={};for(const r of D.rows)c[r.grp]=(c[r.grp]||0)+1;return c}
-function activeG(){if(GSEL==='*')return null;if(GSEL)return[GSEL];const g=groups(),inRep=Object.keys(g).filter(k=>D.rows.some(r=>r.grp===k&&REP[r.so]));if(inRep.length)return inRep;const t=Object.keys(g).sort((a,b)=>g[b]-g[a]);return t.length?[t[0]]:null}
+function activeG(){if(GSEL==='*')return null;if(GSEL)return[GSEL];const g=groups(),csv=(ls.get('pen.grp')||[]).filter(k=>g[k]);if(csv.length)return csv;const inRep=Object.keys(g).filter(k=>D.rows.some(r=>r.grp===k&&REP[r.so]));if(inRep.length)return inRep;const t=Object.keys(g).sort((a,b)=>g[b]-g[a]);return t.length?[t[0]]:null}
 function toko(){const G=activeG(),A={};for(const r of D.rows){if(G&&!G.includes(r.grp))continue;const a=A[r.arm]||(A[r.arm]={arm:r.arm,nopol:r.nopol,driver:r.driver,stops:{}});
- const k=r.seq+'|'+r.code,s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
+ const k=r.seq+'|'+r.code,s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.grp=r.grp;s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
  return Object.values(A).sort((a,b)=>a.arm-b.arm).map(a=>(a.list=Object.values(a.stops).sort((x,y)=>x.seq-y.seq),a))}
 const nn=s=>norm(s).replace(/\s+/g,' ');
-function items(s){for(const k of['N:'+nn(s.name),norm(s.code),norm(s.vital),norm(s.vital).padStart(4,'0')])if(IT[k])return IT[k];return null}
+function items(s){for(const k of['N:'+nn(s.name),norm(s.code),norm(s.vital),norm(s.vital).padStart(4,'0')])if(IT[k]){const v=IT[k].filter(i=>!i.grp||!s.grp||i.grp===s.grp);if(v.length)return v}return null}
 function repOf(s){let req=0,pick=0,n=0;for(const so of s.so){const r=REP[so];if(r){req+=r.req;pick+=r.pick;n++}}return n?{req,pick}:null}
 function render(){const A=toko();if(!A.find(a=>String(a.arm)===String(cur)))cur=A[0]?A[0].arm:'';
  const all=A.flatMap(a=>a.list),tot=all.reduce((t,s)=>t+s.cv,0),G=activeG();
@@ -140,9 +140,9 @@ $('q').oninput=render;$('qi').oninput=itemView;$('grp').onchange=e=>{GSEL=e.targ
 function csvRows(t){const R=[];let r=[],f='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 $('f2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let n=0;const N={};
  try{for(const f of fs){const R=csvRows(await f.text());let on=false;for(const r of R){if(r[0]==='KODE TOKO'){on=true;continue}if(!on)continue;if(r.length<7||!r[0]){if(r.length<2)break;continue}
-  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}if(k[0]==='N')i.qty+=+r[5]||0;else i.qty+=+r[5]||0}n++}}
+  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];i.grp=r[0].trim();(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}if(k[0]==='N')i.qty+=+r[5]||0;else i.qty+=+r[5]||0}n++}}
   if(!n)throw Error('Tidak ada baris "RINGKASAN PER TOKO". Pakai CSV dari Outbound Pick versi terbaru.');
-  for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
+  for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.grp',[...new Set(Object.keys(N).filter(k=>k[0]==='N').flatMap(k=>Object.values(N[k]).map(i=>i.grp)))]);GSEL='';ls.set('pen.gsel','');ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 function readX(f,cb){if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');f.arrayBuffer().then(b=>cb(XLSX.read(b,{type:'array',cellDates:true}))).catch(e=>modal('<p>Gagal: '+esc(e.message)+'</p>'))}
 const dstr=v=>v instanceof Date?v.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):String(v||'');
 $('f1').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;readX(f,wb=>{try{const ws=wb.Sheets['ROUTING'];if(!ws)throw Error('Sheet ROUTING tidak ada');
