@@ -76,10 +76,10 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 <div data-v="itm" hidden><input type="search" id="qi" placeholder="Cari item"><div class="card" id="itmv"></div></div>
 <div data-v="imp" hidden>
 <div class="card"><h2>Data masuk</h2>
-<div class="fr"><label>1 Routing<input type="file" id="f1" accept=".xlsx,.xls"></label><span id="s1"></span></div>
+<div class="fr"><label>1 Routing<input type="file" id="f1" accept=".xlsx,.xls" multiple></label><span id="s1"></span></div>
 <div class="fr"><label>2 Report<input type="file" id="f3" accept=".xlsx,.xls"></label><span id="s3"></span></div>
 <div class="fr"><label>3 CSV Pick<input type="file" id="f2" accept=".csv,text/csv" multiple></label><span id="s2"></span></div>
-<div class="mut" style="margin-top:6px;font-size:.76rem">Hanya 1 yang wajib. Report ganti = grup ikut otomatis. CSV boleh banyak file.</div></div>
+<div class="mut" style="margin-top:6px;font-size:.76rem">Hanya 1 yang wajib. Report ganti = grup ikut otomatis. Routing dan CSV boleh banyak file (pilih sekaligus).</div></div>
 <div class="card"><h2>Grup barang</h2><select id="grp"></select><div class="mut" id="gi" style="font-size:.76rem;margin-top:4px"></div></div>
 <div class="card"><h2>Daftar PL untuk Outbound Pick</h2>
 <select id="pla"></select><label class="mut" style="display:block;margin-top:6px"><input type="checkbox" id="plu"> hanya yang belum dipick penuh</label>
@@ -106,7 +106,7 @@ function groups(){const c={};for(const r of D.rows)c[r.grp]=(c[r.grp]||0)+1;retu
 function activeG(){if(GSEL==='*')return null;if(GSEL)return[GSEL];const g=groups(),csv=(ls.get('pen.grp')||[]).filter(k=>g[k]);if(csv.length)return csv;const inRep=Object.keys(g).filter(k=>D.rows.some(r=>r.grp===k&&REP[r.so]));if(inRep.length)return inRep;const t=Object.keys(g).sort((a,b)=>g[b]-g[a]);return t.length?[t[0]]:null}
 function toko(){const G=activeG(),A={};for(const r of D.rows){if(G&&!G.includes(r.grp))continue;const a=A[r.arm]||(A[r.arm]={arm:r.arm,nopol:r.nopol,driver:r.driver,stops:{}});
  const k=r.seq+'|'+r.code,s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.grp=r.grp;s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
- return Object.values(A).sort((a,b)=>a.arm-b.arm).map(a=>(a.list=Object.values(a.stops).sort((x,y)=>x.seq-y.seq),a))}
+ return Object.values(A).sort((a,b)=>String(a.arm).localeCompare(String(b.arm),'id',{numeric:true})).map(a=>(a.list=Object.values(a.stops).sort((x,y)=>x.seq-y.seq),a))}
 const nn=s=>norm(s).replace(/\s+/g,' ');
 /* Khusus customer B201: nama item diganti kode INV tanpa awalan B21-. Customer lain tetap deskripsi. */
 const kodeB201=i=>{const m=norm(i.grp)==='B201'&&/INV.*$/.exec(norm(i.sku));return m?{...i,name:m[0],desc:i.name}:i};
@@ -153,11 +153,19 @@ $('f2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs
   for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.grp',[...new Set(Object.keys(N).filter(k=>k[0]==='N').flatMap(k=>Object.values(N[k]).map(i=>i.grp)))]);GSEL='';ls.set('pen.gsel','');ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 function readX(f,cb){if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');f.arrayBuffer().then(b=>cb(XLSX.read(b,{type:'array',cellDates:true}))).catch(e=>modal('<p>Gagal: '+esc(e.message)+'</p>'))}
 const dstr=v=>v instanceof Date?v.toLocaleDateString('id-ID',{day:'2-digit',month:'short',year:'numeric'}):String(v||'');
-$('f1').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;readX(f,wb=>{try{const ws=wb.Sheets['ROUTING'];if(!ws)throw Error('Sheet ROUTING tidak ada');
- const R=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}),h=R[0].map(norm),c=n=>h.indexOf(n);for(const n of['ARMADA','SEQUENCE','KODE BRANCH CUSTOMER','NAMA TOKO','SO','KODE GROUP'])if(c(n)<0)throw Error('Kolom '+n+' tidak ada');
+function bacaRouting(wb,nama){const ws=wb.Sheets['ROUTING'];if(!ws)throw Error(nama+': sheet ROUTING tidak ada');
+ const R=XLSX.utils.sheet_to_json(ws,{header:1,defval:'',raw:true}),h=R[0].map(norm),c=n=>h.indexOf(n);for(const n of['ARMADA','SEQUENCE','NAMA TOKO','SO','KODE GROUP'])if(c(n)<0)throw Error(nama+': kolom '+n+' tidak ada');
  const rows=[];let tgl='';for(const r of R.slice(1)){if(!(+r[c('ARMADA')]>0)||!r[c('SO')])continue;const g=n=>c(n)<0?'':r[c(n)];if(!tgl)tgl=dstr(g('TANGGAL PENGIRIMAN'));
-  rows.push({arm:+g('ARMADA'),seq:(+g('SEQUENCE')||999),nopol:String(g('NOPOL')),driver:String(g('DRIVER')),notes:String(g('NOTES')),code:String(g('KODE BRANCH CUSTOMER')).trim(),vital:String(g('KODE BRANCH VITAL')).trim(),name:String(g('NAMA TOKO')),so:String(g('SO')).trim(),grp:String(g('KODE GROUP')).trim(),qty:+g('QTY')||0,cv:+g('CV')||0})}
- if(!rows.length)throw Error('Tidak ada baris routing');D={meta:{tgl,src:f.name.replace(/\.\w+$/,'').slice(0,40)},rows};DONE={};ls.set('pen.data',D);ls.set('pen.done',DONE);render();modal(`<p>${rows.length} baris routing dibaca.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}})};
+  const vital=String(g('KODE BRANCH VITAL')).trim(),name=String(g('NAMA TOKO'));
+  rows.push({arm:+g('ARMADA'),seq:(+g('SEQUENCE')||999),nopol:String(g('NOPOL')),driver:String(g('DRIVER')),notes:String(g('NOTES')),code:String(g('KODE BRANCH CUSTOMER')).trim()||vital||name,vital,name,so:String(g('SO')).trim(),grp:String(g('KODE GROUP')).trim(),qty:+g('QTY')||0,cv:+g('CV')||0})}
+ if(!rows.length)throw Error(nama+': tidak ada baris routing');return{rows,tgl,nama}}
+/* Gabung beberapa file. File terbesar memakai nomor armada asli; nomor yang bentrok tapi truknya beda diberi akhiran grup. */
+function gabung(list){list.sort((a,b)=>b.rows.length-a.rows.length);const truk={},rows=[];
+ list.forEach((f,i)=>{const baru={};for(const r of f.rows){let arm=r.arm;if(arm in truk&&truk[arm]!==r.nopol)arm=r.arm+'-'+(r.grp||i+1);if(!(arm in truk))baru[arm]=r.nopol;rows.push({...r,arm})}Object.assign(truk,baru)});
+ return rows}
+$('f1').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');
+ try{const list=[];for(const f of fs)list.push(bacaRouting(XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),f.name));
+  const rows=gabung(list);D={meta:{tgl:list[0].tgl,src:list.map(x=>x.nama.replace(/\.\w+$/,'').slice(0,list.length>1?18:40)).join(' + ')},rows};DONE={};ls.set('pen.data',D);ls.set('pen.done',DONE);render();modal(`<p>${rows.length} baris routing dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 $('f3').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;readX(f,wb=>{try{const R=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:''});const hi=R.findIndex(r=>norm(r[0])==='SO');if(hi<0)throw Error('Header SO tidak ditemukan');const N={};
  for(const r of R.slice(hi+1)){const so=String(r[0]).trim();if(!so)continue;const o=N[so]||(N[so]={pl:'',req:0,pick:0});o.pl=r[2];o.req+=+r[3]||0;o.pick+=+r[4]||0}REP=N;ls.set('pen.rep',REP);GSEL='';ls.set('pen.gsel','');render();modal(`<p>${Object.keys(N).length} SO dibaca. Grup terpilih otomatis: ${(activeG()||['semua']).join(', ')}.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}})};
 function plCalc(){const A=toko(),sel=$('pla').value,u=$('plu').checked,pl=new Set,miss=[];
