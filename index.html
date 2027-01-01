@@ -136,6 +136,8 @@ function render(){const A=toko();if(!A.find(a=>String(a.arm)===String(cur)))cur=
  $('gi').textContent='Otomatis = grup yang SO-nya ada di report; tanpa report, grup terbanyak.';
  plUi();{const v=$('gma').value;$('gma').innerHTML='<option value="">Semua rute</option>'+A.map(a=>`<option value="${a.arm}" ${String(a.arm)===v?'selected':''}>Rute ${a.arm}</option>`).join('')}
  {const v=$('lba').value;$('lba').innerHTML='<option value="">Semua rute</option>'+A.map(a=>`<option value="${a.arm}" ${String(a.arm)===v?'selected':''}>Rute ${a.arm}</option>`).join('')}}
+/* Expired date dari kolom EXPIRED di CSV Pick (YYYYMMDD) -> DD/MM/YYYY */
+const edTxt=l=>[...(l||[])].sort().map(d=>String(d).replace(/^(\d{4})(\d{2})(\d{2})$/,'$3/$2/$1')).join(', ');
 function itemView(){const q=norm($('qi').value),A=toko(),M=new Map;
  for(const a of A)for(const s of a.list){const it=items(s);if(!it)continue;for(const i of it){const m=M.get(i.sku)||M.set(i.sku,{sku:i.sku,name:i.name,desc:i.desc,unit:i.unit,t:0,by:{}}).get(i.sku);m.t+=i.qty;m.by[a.arm]=(m.by[a.arm]||0)+i.qty}}
  const l=[...M.values()].filter(m=>!q||norm(m.sku+m.name+(m.desc||'')).includes(q)).sort((x,y)=>x.name.localeCompare(y.name));
@@ -146,7 +148,7 @@ $('q').oninput=render;$('qi').oninput=itemView;$('grp').onchange=e=>{GSEL=e.targ
 function csvRows(t){const R=[];let r=[],f='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 $('f2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let n=0;const N={};
  try{for(const f of fs){const R=csvRows(await f.text());let on=false;for(const r of R){if(r[0]==='KODE TOKO'){on=true;continue}if(!on)continue;if(r.length<7||!r[0]){if(r.length<2)break;continue}
-  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];i.grp=r[0].trim();(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}if(k[0]==='N')i.qty+=+r[5]||0;else i.qty+=+r[5]||0}n++}}
+  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];i.grp=r[0].trim();(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}i.qty+=+r[5]||0;const ed=(r[7]||'').trim();if(ed&&!(i.ed||(i.ed=[])).includes(ed))i.ed.push(ed)}n++}}
   if(!n)throw Error('Tidak ada baris "RINGKASAN PER TOKO". Pakai CSV dari Outbound Pick versi terbaru.');
   for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.grp',[...new Set(Object.keys(N).filter(k=>k[0]==='N').flatMap(k=>Object.values(N[k]).map(i=>i.grp)))]);GSEL='';ls.set('pen.gsel','');ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 function readX(f,cb){if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');f.arrayBuffer().then(b=>cb(XLSX.read(b,{type:'array',cellDates:true}))).catch(e=>modal('<p>Gagal: '+esc(e.message)+'</p>'))}
@@ -174,23 +176,23 @@ $('rd').onclick=()=>{if(confirm('Hapus data item dari CSV Pick?')){IT={};ls.set(
 $('cp').onclick=()=>{const A=toko();let t=`PENYIAPAN ${D.meta.tgl||''} (${(activeG()||['semua']).join('+')})\n`;for(const a of A){const d=a.list.filter(s=>DONE[s.key]);t+=`Armada ${a.arm} ${a.nopol||''}: ${d.length}/${a.list.length} toko, ${fmt(d.reduce((x,s)=>x+s.cv,0))}/${fmt(a.list.reduce((x,s)=>x+s.cv,0))} CV\n`}
  modal('<textarea rows="12" id="o" readonly></textarea>');$('o').value=t;$('o').select();try{navigator.clipboard.writeText(t).catch(()=>{})}catch(e){}};
 function gmRows(sel){const A=toko().filter(a=>!sel||String(a.arm)===sel),R=[];let miss=0;
- for(const a of A){const M=new Map;for(const s of a.list){const it=items(s);if(!it){miss++;continue}for(const i of it){const m=M.get(i.name)||M.set(i.name,{name:i.name,unit:i.unit,t:0,l:[]}).get(i.name);m.t+=i.qty;const x=m.l.find(y=>y.n===s.name);if(x)x.q+=i.qty;else m.l.push({n:s.name,q:i.qty})}}
-  let tot=0,first=true;for(const m of [...M.values()].sort((x,y)=>x.name.localeCompare(y.name))){let f=true;for(const l of m.l){R.push({k:'r',rute:first?String(a.arm):'',desc:f?m.name:'',toko:l.n,q:fmt(l.q)});first=false;f=false}R.push({k:'i',desc:m.name+' Total',q:fmt(m.t)+' '+m.unit});tot+=m.t}
+ for(const a of A){const M=new Map;for(const s of a.list){const it=items(s);if(!it){miss++;continue}for(const i of it){const m=M.get(i.name)||M.set(i.name,{name:i.name,sku:i.sku,unit:i.unit,t:0,l:[]}).get(i.name);m.t+=i.qty;const x=m.l.find(y=>y.n===s.name);if(x){x.q+=i.qty;x.ed=[...new Set([...x.ed,...(i.ed||[])])]}else m.l.push({n:s.name,q:i.qty,ed:i.ed||[]})}}
+  let tot=0,first=true;for(const m of [...M.values()].sort((x,y)=>x.name.localeCompare(y.name))){let f=true,prev='';for(const l of m.l){const ed=edTxt(l.ed);R.push({k:'r',rute:first?String(a.arm):'',desc:f?m.name:'',ed:f||ed!==prev?ed:'',toko:l.n,q:fmt(l.q)});first=false;f=false;prev=ed}R.push({k:'i',desc:m.name+' Total',q:fmt(m.t)+' '+m.unit});tot+=m.t}
   R.push({k:'t',desc:'Rute '+a.arm+' Total',q:fmt(tot)})}
  return{R,miss}}
 function gmDraw(rows,page,pages,title){const W=1000,H=34,P=40,hh=70,c=document.createElement('canvas');c.width=W;c.height=hh+(rows.length+1)*H+16;const g=c.getContext('2d');
  g.fillStyle='#fff';g.fillRect(0,0,W,c.height);g.fillStyle='#1b1f33';g.font='bold 22px sans-serif';g.fillText(title,12,30);g.font='14px sans-serif';g.fillStyle='#6a7090';g.fillText('Halaman '+page+'/'+pages,12,52);
- const X=[0,90,470,830,W];let y=hh;g.fillStyle='#4338ca';g.fillRect(0,y,W,H);g.fillStyle='#fff';g.font='bold 16px sans-serif';['RUTE',(activeG()||[]).join()==='B201'?'KODE ITEM':'DESKRIPSI','TOKO','JUMLAH'].forEach((h,i)=>g.fillText(h,X[i]+8,y+23));y+=H;
+ const adaED=rows.some(r=>r.ed),X=adaED?[0,70,420,540,870,W]:[0,90,470,830,W],n=X.length-1;let y=hh;g.fillStyle='#4338ca';g.fillRect(0,y,W,H);g.fillStyle='#fff';g.font='bold 16px sans-serif';['RUTE',(activeG()||[]).join()==='B201'?'KODE ITEM':'DESKRIPSI',...(adaED?['ED']:[]),'TOKO','JUMLAH'].forEach((h,i)=>g.fillText(h,X[i]+8,y+23));y+=H;
  const cut=(s,w)=>{while(s.length>3&&g.measureText(s).width>w)s=s.slice(0,-2);return s};
  for(const r of rows){g.fillStyle=r.k==='t'?'#c7c9ee':r.k==='i'?'#e8e9fb':'#fff';g.fillRect(0,y,W,H);g.strokeStyle='#c9cce0';g.strokeRect(0,y,W,H);g.fillStyle='#1b1f33';g.font=(r.k==='r'?'':'bold ')+'16px sans-serif';
-  if(r.k==='r'){g.fillText(r.rute,X[0]+8,y+23);g.fillText(cut(r.desc,X[2]-X[1]-12),X[1]+8,y+23);g.fillText(cut(r.toko,X[3]-X[2]-12),X[2]+8,y+23)}else g.fillText(cut(r.desc,X[3]-X[0]-16),X[0]+8,y+23);
+  if(r.k==='r'){g.fillText(r.rute,X[0]+8,y+23);g.fillText(cut(r.desc,X[2]-X[1]-12),X[1]+8,y+23);if(adaED)g.fillText(cut(r.ed,X[3]-X[2]-12),X[2]+8,y+23);g.fillText(cut(r.toko,X[n-1]-X[n-2]-12),X[n-2]+8,y+23)}else g.fillText(cut(r.desc,X[n-1]-X[0]-16),X[0]+8,y+23);
   g.font='bold 16px sans-serif';g.textAlign='right';g.fillText(r.q,W-10,y+23);g.textAlign='left';y+=H}
  return c}
 $('gmk').onclick=()=>{const sel=$('gma').value,{R,miss}=gmRows(sel);if(!R.length)return modal('<p>Belum ada data item. Import CSV Pick dulu.</p>');
  const per=36,pg=[];for(let i=0;i<R.length;i+=per)pg.push(R.slice(i,i+per));const title=`Rekap Penyiapan ${D.meta.tgl||''} · ${(activeG()||['semua']).join('+')}${sel?' · Rute '+sel:''}`;
- let h=miss?`<p class="mut">${miss} toko belum ada item, tidak ikut.</p>`:''+(pg.length>1?`<button class="b p" id="gmall" style="width:100%;margin-bottom:10px">Simpan semua (${pg.length} gambar)</button>`:'');pg.forEach((rows,i)=>{const c=gmDraw(rows,i+1,pg.length,title),u=c.toDataURL('image/png');h+=`<div style="margin-bottom:10px"><img src="${u}" style="width:100%;border:1px solid var(--line)"><a class="b" download="rekap_${sel||'semua'}_${i+1}.png" href="${u}" style="display:block;text-align:center;text-decoration:none;margin-top:4px">Simpan halaman ${i+1}</a></div>`});
+ const cv=[];let h=(miss?`<p class="mut">${miss} toko belum ada item, tidak ikut.</p>`:'')+`<button class="b p" id="gmpdf" style="width:100%;margin-bottom:10px">Unduh PDF A4 (${pg.length} halaman)</button>`+(pg.length>1?`<button class="b p" id="gmall" style="width:100%;margin-bottom:10px">Simpan semua (${pg.length} gambar)</button>`:'');pg.forEach((rows,i)=>{const c=gmDraw(rows,i+1,pg.length,title),u=c.toDataURL('image/png');cv.push(c);h+=`<div style="margin-bottom:10px"><img src="${u}" style="width:100%;border:1px solid var(--line)"><a class="b" download="rekap_${sel||'semua'}_${i+1}.png" href="${u}" style="display:block;text-align:center;text-decoration:none;margin-top:4px">Simpan halaman ${i+1}</a></div>`});
  modal('<div style="max-height:75vh;overflow:auto;width:min(90vw,700px)"><button class="b p" id="gmlb" style="width:100%;margin-bottom:10px">Label per toko</button><button class="b p" id="gmla" style="width:100%;margin-bottom:10px">Label per armada</button>'+h+'</div>');
- const jadi=arm=>()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;$('lbar').checked=arm;lbBuild(true)};$('gmlb').onclick=jadi(false);$('gmla').onclick=jadi(true);const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
+ const jadi=arm=>()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;$('lbar').checked=arm;lbBuild(true)};$('gmlb').onclick=jadi(false);$('gmla').onclick=jadi(true);$('gmpdf').onclick=()=>unduh(rkPdf(cv),`Rekap_A4_${sel||'semua'}.pdf`);const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
 
 /* ---------- Label toko 4x2 inci (cetak lewat menu Cetak browser) ---------- */
 function lbHtml(a,s){
@@ -240,29 +242,36 @@ function lbCanvas(el){
   const fs=so.length>2?18:26;so.forEach((t,i)=>txt(t,(so.length>1?38:60)+i*(fs+2),fs,800,true,430));
   txt(el.querySelector('.nm').textContent,106,38,800,false,756);
   el.querySelectorAll('.il>div').forEach((d,i)=>{const y=145+i*34,q=d.querySelector('b'),w=q?txt(q.textContent,y,26,800,true):0;
-    txt((d.querySelector('span')||d).textContent,y,26,400,false,736-w)});
+    const nw=txt((d.querySelector('span')||d).textContent,y,26,400,false,736-w);
+    /* garis penghubung nama item ke jumlah supaya tidak salah baca baris */
+    const x1=28+nw+12,x2=784-w-12;if(q&&x2>x1)g.fillRect(x1,y-9,x2-x1,2)});
   g.fillRect(28,338,756,4);
   const w=txt(f[1].textContent,385,38,800,true,560);txt(f[0].textContent,385,38,800,false,736-w);
   return c;
 }
-function lbPdf(){
-  const els=[...document.querySelectorAll('#lbs .lb')],enc=new TextEncoder,parts=[],off=[];let len=0;
+/* pages: daftar canvas. PW x PH = ukuran halaman (pt); box = posisi gambar [x,y,lebar,tinggi]. */
+function pdfDari(pages,PW,PH,box){
+  const enc=new TextEncoder,parts=[],off=[];let len=0;
   const put=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
   const obj=(n,head,data)=>{off[n]=len;put(n+' 0 obj\n'+head+'\n');if(data){put('stream\n');put(data);put('\nendstream\n')}put('endobj\n')};
   put('%PDF-1.4\n');
   obj(1,'<</Type/Catalog/Pages 2 0 R>>');
-  obj(2,'<</Type/Pages/Count '+els.length+'/Kids['+els.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>');
-  els.forEach((el,i)=>{
-    const n=3+i*3,img=Uint8Array.from(atob(lbCanvas(el).toDataURL('image/jpeg',.95).split(',')[1]),ch=>ch.charCodeAt(0)),cmd='q 288 0 0 144 0 0 cm /I Do Q';
-    obj(n,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 288 144]/Resources<</XObject<</I '+(n+2)+' 0 R>>>>/Contents '+(n+1)+' 0 R>>');
+  obj(2,'<</Type/Pages/Count '+pages.length+'/Kids['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>');
+  pages.forEach((c,i)=>{
+    const n=3+i*3,img=Uint8Array.from(atob(c.toDataURL('image/jpeg',.95).split(',')[1]),ch=>ch.charCodeAt(0)),[x,y,w,h]=box(c),cmd='q '+w+' 0 0 '+h+' '+x+' '+y+' cm /I Do Q';
+    obj(n,'<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+PW+' '+PH+']/Resources<</XObject<</I '+(n+2)+' 0 R>>>>/Contents '+(n+1)+' 0 R>>');
     obj(n+1,'<</Length '+cmd.length+'>>',cmd);
-    obj(n+2,'<</Type/XObject/Subtype/Image/Width 812/Height 406/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+img.length+'>>',img);
+    obj(n+2,'<</Type/XObject/Subtype/Image/Width '+c.width+'/Height '+c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+img.length+'>>',img);
   });
   const x=len,N=off.length;
   put('xref\n0 '+N+'\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<</Size '+N+'/Root 1 0 R>>\nstartxref\n'+x+'\n%%EOF');
   return new Blob(parts,{type:'application/pdf'});
 }
-$('lbd').onclick=()=>{const u=URL.createObjectURL(lbPdf()),a=document.createElement('a');a.href=u;a.download='Label_4x2.pdf';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+const unduh=(blob,nama)=>{const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000)};
+const lbPdf=()=>pdfDari([...document.querySelectorAll('#lbs .lb')].map(lbCanvas),288,144,()=>[0,0,288,144]);
+/* A4 tegak, margin 18 pt, gambar rekap rata atas */
+const rkPdf=cv=>pdfDari(cv,595,842,c=>{const k=Math.min(559/c.width,806/c.height),w=c.width*k,h=c.height*k;return[(595-w)/2,824-h,w,h]});
+$('lbd').onclick=()=>unduh(lbPdf(),'Label_4x2.pdf');
 
 render();
 </script><script>
