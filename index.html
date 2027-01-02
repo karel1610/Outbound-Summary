@@ -229,7 +229,7 @@ function lbBuild(adaItem){
   }
   if(!A.some(a=>a.list.some(s=>items(s)))){h='';n=0;lbSum={};
     for(const k of ls.get('pen.last')||Object.keys(IT).filter(k=>k.startsWith('N:'))){const it=IT[k];if(!it)continue;
-      h+=lbHtml({arm:''},{name:it[0].toko||k.slice(2),so:[...new Set(it.flatMap(i=>i.pl||[]))]});n++}
+      h+=lbHtml({arm:''},{name:it[0].toko||k.slice(2),it:it.map(kodeB201),so:[...new Set(it.flatMap(i=>i.pl||[]))]});n++}
   }
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing atau CSV Pick dulu.</p>');
   $('lbs').innerHTML=h;$('lbt').textContent=Object.entries(lbSum).map(([u,q])=>fmt(q)+' '+u).join('\n');
