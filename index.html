@@ -214,7 +214,7 @@ function lbHtml(a,s){
 return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}</span><span class="so">${so}</span></div>`
    +(s.name?`<div class="nm">${esc(s.name)}</div>`:'')
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
-   +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
+   +`<div class="t4" data-pg="${pages>1&&p===pages-1?`PAGE ${p+1}/${pages}`:''}"><span>TOTAL</span><span>${p===pages-1?total:`PAGE ${p+1}/${pages}`}</span></div></div>`).join('');
 }
 function lbBuild(adaItem){
   const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0,tanpa=0;lbSum={};
@@ -257,7 +257,8 @@ function lbCanvas(el){
     /* garis penghubung nama item ke jumlah supaya tidak salah baca baris */
     const x1=28+nw+12,x2=784-w-12;if(q&&x2>x1)g.fillRect(x1,y-9,x2-x1,2)});
   g.fillRect(28,338,756,4);
-  const w=txt(f[1].textContent,385,38,800,true,560);txt(f[0].textContent,385,38,800,false,736-w);
+  const w=txt(f[1].textContent,385,38,800,true,560);const tw=txt(f[0].textContent,385,38,800,false,736-w),hal=el.querySelector('.t4').dataset.pg;
+  if(hal){g.font='800 24px system-ui,Arial,sans-serif';g.textAlign='left';g.fillText(hal,28+tw+16,385)}
   return c;
 }
 /* pages: daftar canvas. PW x PH = ukuran halaman (pt); box = posisi gambar [x,y,lebar,tinggi]. */
