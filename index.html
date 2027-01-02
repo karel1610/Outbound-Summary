@@ -38,6 +38,8 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 #lblv{position:fixed;inset:0;z-index:50;background:var(--bg);overflow:auto}
 #lblv .tb{position:sticky;top:0;z-index:2;display:flex;gap:8px;align-items:center;padding:8px;background:var(--acc);color:#fff}
 #lblv .tb b{flex:1;font-size:.9rem}
+#lbt{font-weight:800;font-size:.85rem;text-align:center;white-space:pre}
+#lblv .tb button{white-space:nowrap;padding:8px 7px}
 #lblv .tip{padding:8px 12px;font-size:.76rem;color:var(--mut)}
 .lbs{padding:8px;display:flex;flex-direction:column;align-items:center;gap:10px}
 .lb{width:4in;height:2in;box-sizing:border-box;background:#fff;color:#000;border:1px solid #999;padding:.1in .14in;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;font-family:system-ui,Arial,sans-serif;line-height:1.1}
@@ -91,7 +93,7 @@ dialog{max-width:94vw;border:1px solid var(--line);border-radius:12px;background
 <label class="mut" style="display:block;margin:6px 0"><input type="checkbox" id="lbar"> 1 label per armada (item dijumlah)</label><div class="rw"><button class="b p" id="lbk">Buat label</button></div><div class="mut" style="font-size:.76rem;margin-top:4px">Label per toko: armada, nama toko, daftar item + jumlah, total. Lebih dari 6 item disambung ke label berikutnya. Tanpa routing, label dibuat dari CSV Pick terakhir (tanpa armada; nomor assignment menggantikan SO). Di pratinjau tekan Cetak, lalu pilih printer. Ukuran kertas 4 × 2 inci diatur otomatis.</div></div>
 <div class="card"><h2>Lain-lain</h2><div class="rw"><button class="b" id="cp">Salin laporan</button><button class="b" id="rs">Reset centang</button><button class="b" id="rd">Hapus CSV Pick</button><button class="b" id="ra">Hapus semua data</button></div></div>
 </div></main>
-<div id="lblv" hidden><div class="tb"><button class="b" id="lbx">Tutup</button><b id="lbn">Label</b><button class="b p" id="lbd">Unduh PDF</button><button class="b p" id="lbp">Cetak</button></div>
+<div id="lblv" hidden><div class="tb"><button class="b" id="lbx">Tutup</button><b id="lbn">Label</b><span id="lbt"></span><button class="b p" id="lbd">Unduh PDF</button><button class="b p" id="lbp">Cetak</button></div>
 <div class="tip">Cek dulu tampilannya. Dari HP pakai <b>Unduh PDF</b> (sudah 4 × 2 inci). Dari PC tekan <b>Cetak</b>, pilih printer, dan pastikan ukuran kertas terbaca 4 × 2 inci (atau simpan sebagai PDF).</div><div class="lbs" id="lbs"></div></div>
 <dialog id="dlg"></dialog>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
@@ -105,7 +107,7 @@ const num=n=>Math.round((+n||0)*100)/100,fmt=n=>String(num(n)),norm=s=>String(s?
 function groups(){const c={};for(const r of D.rows)c[r.grp]=(c[r.grp]||0)+1;return c}
 function activeG(){if(GSEL==='*')return null;if(GSEL)return[GSEL];const g=groups(),csv=(ls.get('pen.grp')||[]).filter(k=>g[k]);if(csv.length)return csv;const inRep=Object.keys(g).filter(k=>D.rows.some(r=>r.grp===k&&REP[r.so]));if(inRep.length)return inRep;const t=Object.keys(g).sort((a,b)=>g[b]-g[a]);return t.length?[t[0]]:null}
 function toko(){const G=activeG(),A={};for(const r of D.rows){if(G&&!G.includes(r.grp))continue;const a=A[r.arm]||(A[r.arm]={arm:r.arm,nopol:r.nopol,driver:r.driver,stops:{}});
- const k=r.seq+'|'+r.code,s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.grp=r.grp;s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
+ const k=r.grp+'|'+nn(r.name),s=a.stops[k]||(a.stops[k]={key:r.arm+'|'+r.code,seq:r.seq,code:r.code,vital:r.vital,name:r.name,notes:r.notes,so:[],cv:0,qty:0});s.grp=r.grp;s.so.push(r.so);s.cv+=+r.cv||0;s.qty+=+r.qty||0;if(r.notes&&!s.notes)s.notes=r.notes}
  return Object.values(A).sort((a,b)=>String(a.arm).localeCompare(String(b.arm),'id',{numeric:true})).map(a=>(a.list=Object.values(a.stops).sort((x,y)=>x.seq-y.seq),a))}
 const nn=s=>norm(s).replace(/\s+/g,' ');
 /* Khusus customer B201: nama item diganti kode INV tanpa awalan B21-. Customer lain tetap deskripsi. */
@@ -147,8 +149,8 @@ document.querySelectorAll('#nav button').forEach(b=>b.onclick=()=>{document.quer
 $('q').oninput=render;$('qi').oninput=itemView;$('grp').onchange=e=>{GSEL=e.target.value;ls.set('pen.gsel',GSEL);render()};
 function csvRows(t){const R=[];let r=[],f='',q=false;t=t.replace(/^\ufeff/,'');for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"')q=true;else if(c==','){r.push(f);f=''}else if(c=='\n'||c=='\r'){if(c=='\r'&&t[i+1]=='\n')i++;r.push(f);R.push(r);r=[];f=''}else f+=c}if(f||r.length){r.push(f);R.push(r)}return R}
 $('f2').onchange=async e=>{const fs=[...e.target.files];e.target.value='';if(!fs.length)return;let n=0;const N={};
- try{for(const f of fs){const R=csvRows(await f.text());let on=false;for(const r of R){if(r[0]==='KODE TOKO'){on=true;continue}if(!on)continue;if(r.length<7||!r[0]){if(r.length<2)break;continue}
-  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];i.grp=r[0].trim();(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}i.qty+=+r[5]||0;const ed=(r[7]||'').trim();if(ed&&!(i.ed||(i.ed=[])).includes(ed))i.ed.push(ed)}n++}}
+ try{for(const f of fs){const R=csvRows(await f.text());let on=false;for(const r of R){if(r[0]==='KODE TOKO'){on=true;continue}if(!on)continue;if(r.length<7||!r[0]||!r[1]||!r[6]||!(+r[5]))continue;
+  const sku=r[3];for(const k of['N:'+nn(r[1]),'C:'+norm(r[0])]){const o=N[k]||(N[k]={}),i=o[sku]||(o[sku]={sku,name:r[4],qty:0,unit:r[6]});if(k[0]==='N'){i.toko=r[1];i.grp=r[0].trim();(i.pl||(i.pl=[])).includes(r[2])||i.pl.push(r[2])}i.qty+=+r[5]||0;for(const ed of String(r[7]||'').split('/').map(x=>x.trim()).filter(Boolean))if(!(i.ed||(i.ed=[])).includes(ed))i.ed.push(ed)}n++}}
   if(!n)throw Error('Tidak ada baris "RINGKASAN PER TOKO". Pakai CSV dari Outbound Pick versi terbaru.');
   for(const k in N)if(k[0]==='N')IT[k]=Object.values(N[k]);ls.set('pen.items',IT);ls.set('pen.grp',[...new Set(Object.keys(N).filter(k=>k[0]==='N').flatMap(k=>Object.values(N[k]).map(i=>i.grp)))]);GSEL='';ls.set('pen.gsel','');ls.set('pen.last',Object.keys(N).filter(k=>k[0]==='N'));render();modal(`<p>${n} baris item dibaca dari ${fs.length} file.</p>`)}catch(err){modal('<p>Import gagal: '+esc(err.message)+'</p>')}};
 function readX(f,cb){if(!window.XLSX)return modal('<p>Pembaca Excel belum termuat. Butuh internet.</p>');f.arrayBuffer().then(b=>cb(XLSX.read(b,{type:'array',cellDates:true}))).catch(e=>modal('<p>Gagal: '+esc(e.message)+'</p>'))}
@@ -203,9 +205,10 @@ $('gmk').onclick=()=>{const sel=$('gma').value,{R,miss}=gmRows(sel);if(!R.length
  const jadi=arm=>()=>{$('dlg').close();$('lba').value=sel;$('lbu').checked=false;$('lbar').checked=arm;lbBuild(true)};$('gmlb').onclick=jadi(false);$('gmla').onclick=jadi(true);$('gmpdf').onclick=()=>unduh(rkPdf(cv),`Rekap_A4_${sel||'semua'}.pdf`);const ga=$('gmall');if(ga)ga.onclick=()=>{[...document.querySelectorAll('#dlg a[download]')].forEach((x,i)=>setTimeout(()=>x.click(),i*500))}};
 
 /* ---------- Label toko 4x2 inci (cetak lewat menu Cetak browser) ---------- */
+let lbSum={};
 function lbHtml(a,s){
   const it=s.it||items(s)||[],per=6,pages=Math.max(1,Math.ceil(it.length/per)),sum={};
-  for(const i of it)sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);
+  for(const i of it){sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);lbSum[i.unit]=(lbSum[i.unit]||0)+(+i.qty||0)}
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
 return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}</span><span class="so">${so}</span></div>`
@@ -214,7 +217,7 @@ return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>$
    +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
 }
 function lbBuild(adaItem){
-  const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0,tanpa=0;
+  const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0,tanpa=0;lbSum={};
   for(const a of A){
     if(sel&&String(a.arm)!==sel)continue;
     if($('lbar').checked){const M=new Map;let ada=0,kosong=0;
@@ -224,12 +227,12 @@ function lbBuild(adaItem){
       continue}
     for(const s of a.list){if(onlyNew&&DONE[s.key])continue;if(adaItem===true&&!items(s))continue;h+=lbHtml(a,s);n++}
   }
-  if(!A.some(a=>a.list.some(s=>items(s)))){h='';n=0;
+  if(!A.some(a=>a.list.some(s=>items(s)))){h='';n=0;lbSum={};
     for(const k of ls.get('pen.last')||Object.keys(IT).filter(k=>k.startsWith('N:'))){const it=IT[k];if(!it)continue;
       h+=lbHtml({arm:''},{name:it[0].toko||k.slice(2),so:[...new Set(it.flatMap(i=>i.pl||[]))]});n++}
   }
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing atau CSV Pick dulu.</p>');
-  $('lbs').innerHTML=h;
+  $('lbs').innerHTML=h;$('lbt').textContent=Object.entries(lbSum).map(([u,q])=>fmt(q)+' '+u).join('\n');
   for(const el of $('lbs').querySelectorAll('.lb')){el.insertAdjacentHTML('beforeend',`<img alt="Label" src="${lbCanvas(el).toDataURL('image/png')}">`);el.classList.add('img')}
   $('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label'+(tanpa?' · '+tanpa+' toko belum ada item':'');$('lblv').hidden=false;$('lblv').scrollTop=0;
 }
