@@ -208,7 +208,7 @@ function lbHtml(a,s){
   for(const i of it)sum[i.unit]=(sum[i.unit]||0)+(+i.qty||0);
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
-return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}${pages>1?` <small class="pg">HAL ${p+1}/${pages}</small>`:''}</span><span class="so">${so}</span></div>`
+return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}</span><span class="so">${so}</span></div>`
    +(s.name?`<div class="nm">${esc(s.name)}</div>`:'')
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
    +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
