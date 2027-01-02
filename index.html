@@ -209,18 +209,18 @@ function lbHtml(a,s){
   const n=[...new Set(s.so||[])].filter(Boolean),so=Array.from({length:Math.ceil(n.length/3)},(_,k)=>`<i>${esc(n.slice(k*3,k*3+3).join(', '))}</i>`).join('');
   const total=Object.entries(sum).map(([u,q])=>fmt(q)+' '+esc(u)).join(' + ')||'-';
 return Array.from({length:pages},(_,p)=>`<div class="lb"><div class="t1"><span>${a.arm!==''?'ARMADA '+esc(a.arm):''}${pages>1?` <small class="pg">HAL ${p+1}/${pages}</small>`:''}</span><span class="so">${so}</span></div>`
-   +`<div class="nm">${esc(s.name)}</div>`
+   +(s.name?`<div class="nm">${esc(s.name)}</div>`:'')
    +`<div class="il">${it.length?it.slice(p*per,(p+1)*per).map(i=>`<div><span>${esc(i.name)}</span><b>${fmt(i.qty)} ${esc(i.unit)}</b></div>`).join(''):'<div>item belum diimport</div>'}</div>`
    +`<div class="t4"><span>TOTAL</span><span>${p===pages-1?total:'lanjut &rarr;'}</span></div></div>`).join('');
 }
 function lbBuild(adaItem){
-  const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0;
+  const A=toko(),sel=$('lba').value,onlyNew=$('lbu').checked;let h='',n=0,tanpa=0;
   for(const a of A){
     if(sel&&String(a.arm)!==sel)continue;
     if($('lbar').checked){const M=new Map;let ada=0,kosong=0;
       for(const s of a.list){if(onlyNew&&DONE[s.key])continue;const it=items(s);if(!it){kosong++;continue}ada++;
         for(const i of it){const k=i.name+'|'+i.unit,m=M.get(k)||M.set(k,{name:i.name,unit:i.unit,qty:0}).get(k);m.qty+=+i.qty||0}}
-      if(ada){h+=lbHtml(a,{name:ada+' toko'+(kosong?' · '+kosong+' belum ada item':''),so:[],it:[...M.values()].sort((x,y)=>x.name.localeCompare(y.name))});n++}
+      if(ada){tanpa+=kosong;h+=lbHtml(a,{name:'',so:[],it:[...M.values()].sort((x,y)=>x.name.localeCompare(y.name))});n++}
       continue}
     for(const s of a.list){if(onlyNew&&DONE[s.key])continue;if(adaItem===true&&!items(s))continue;h+=lbHtml(a,s);n++}
   }
@@ -231,7 +231,7 @@ function lbBuild(adaItem){
   if(!n)return modal('<p>Tidak ada toko untuk dicetak. Import routing atau CSV Pick dulu.</p>');
   $('lbs').innerHTML=h;
   for(const el of $('lbs').querySelectorAll('.lb')){el.insertAdjacentHTML('beforeend',`<img alt="Label" src="${lbCanvas(el).toDataURL('image/png')}">`);el.classList.add('img')}
-  $('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label';$('lblv').hidden=false;$('lblv').scrollTop=0;
+  $('lbn').textContent=$('lbs').querySelectorAll('.lb').length+' label'+(tanpa?' · '+tanpa+' toko belum ada item':'');$('lblv').hidden=false;$('lblv').scrollTop=0;
 }
 $('lbk').onclick=lbBuild;
 $('lbx').onclick=()=>{$('lblv').hidden=true};
@@ -248,8 +248,8 @@ function lbCanvas(el){
   const aw=txt((h[0].childNodes[0]?.textContent||' '),60,44,800);
   if(pg){g.font='800 26px system-ui,Arial,sans-serif';g.textAlign='left';g.fillText(pg.textContent,28+aw+14,60)}
   const fs=so.length>2?18:26;so.forEach((t,i)=>txt(t,(so.length>1?38:60)+i*(fs+2),fs,800,true,430));
-  txt(el.querySelector('.nm').textContent,106,38,800,false,756);
-  el.querySelectorAll('.il>div').forEach((d,i)=>{const y=145+i*34,q=d.querySelector('b'),w=q?txt(q.textContent,y,26,800,true):0;
+  const nm=el.querySelector('.nm');if(nm)txt(nm.textContent,106,38,800,false,756);
+  el.querySelectorAll('.il>div').forEach((d,i)=>{const y=(nm?145:105)+i*34,q=d.querySelector('b'),w=q?txt(q.textContent,y,26,800,true):0;
     const nw=txt((d.querySelector('span')||d).textContent,y,26,400,false,736-w);
     /* garis penghubung nama item ke jumlah supaya tidak salah baca baris */
     const x1=28+nw+12,x2=784-w-12;if(q&&x2>x1)g.fillRect(x1,y-9,x2-x1,2)});
